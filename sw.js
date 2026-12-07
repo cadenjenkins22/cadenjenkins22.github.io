@@ -1,5 +1,5 @@
 /* Keeps LTR on the phone so it opens with no service. */
-const V="ltr-202612071201-5d04c5";
+const V="ltr-202612071310-76b3f8";
 const CORE=["./","index.html","app.enc","manifest.webmanifest","icon-180.png","icon-512.png"];
 const LIB="https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/lib/index.js";
 self.addEventListener("install",e=>{e.waitUntil((async()=>{const c=await caches.open(V);await c.addAll(CORE);try{await c.add(new Request(LIB,{mode:"cors"}))}catch(_){}await self.skipWaiting()})())});
