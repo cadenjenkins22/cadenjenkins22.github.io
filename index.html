@@ -44,7 +44,8 @@ function boot(app,key){document.getElementById("lock").remove();const st=documen
 const msg=t=>document.getElementById("msg").textContent=t;
 document.getElementById("uf").onsubmit=async e=>{e.preventDefault();const pw=document.getElementById("pw").value;if(!pw)return;const b=document.getElementById("ub");b.disabled=true;b.textContent="Unlocking…";msg("");
   try{const key=await derive(pw);const app=await openApp(key);await kput(key);boot(app,key)}
-  catch(err){b.disabled=false;b.textContent="Unlock";msg(String(err&&err.message)==="offline"?"Connect once to finish setting up.":"That's not it. Try again.")}};
+  catch(err){console.error(err);if(!document.getElementById("lock")){document.body.insertAdjacentHTML("afterbegin",'<p style="padding:20px">LTR hit a problem starting. Close and reopen it.</p>');return}
+    b.disabled=false;b.textContent="Unlock";msg(String(err&&err.message)==="offline"?"Connect once to finish setting up.":"That's not it. Try again.")}};
 const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone;
 if(!standalone&&/iPhone|iPad|iPod/.test(navigator.userAgent))document.getElementById("hint").hidden=false;
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
