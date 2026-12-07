@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>LTR</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="LTR"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0f0c0b" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f0c0b);--ink:light-dark(#111,#f4eeea);--mute:light-dark(#6b6460,#a59a94);--line:light-dark(#e8e3e0,#2a2320);--panel:light-dark(#f5f2f0,#1b1513);--v:#ff4a1c}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+#lock{min-height:100svh;display:flex;flex-direction:column;justify-content:center;padding:24px max(24px,env(safe-area-inset-left)) calc(24px + env(safe-area-inset-bottom));max-width:440px;margin:0 auto}
+#lock h1{font:800 64px/1 -apple-system,system-ui,sans-serif;letter-spacing:-.03em;margin:0 0 6px}
+#lock h1::after{content:"";display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--v);margin-left:8px;vertical-align:8px}
+#lock p{color:var(--mute);margin:0 0 22px}
+#lock input{width:100%;min-height:54px;border:1px solid var(--line);border-radius:14px;padding:0 16px;font:inherit;font-size:18px;background:var(--panel);color:var(--ink)}
+#lock button{width:100%;min-height:54px;border:0;border-radius:14px;margin-top:10px;background:var(--ink);color:var(--bg);font:inherit;font-weight:700;font-size:18px;cursor:pointer}
+#lock button:disabled{opacity:.5}
+#msg{min-height:24px;margin-top:12px!important;color:var(--v)!important;font-weight:600}
+.hint{font-size:15px;border-top:1px solid var(--line);padding-top:16px;margin-top:20px!important}
+</style></head><body>
+<div id="lock">
+  <h1>LTR</h1>
+  <p>Private. Enter the team passphrase once on this phone.</p>
+  <form id="uf" autocomplete="off"><input id="pw" type="password" placeholder="Team passphrase" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Team passphrase"><button id="ub">Unlock</button></form>
+  <p id="msg" role="status"></p>
+  <p class="hint" id="hint" hidden>Best way: tap the Share button, then <b>Add to Home Screen</b>. Open LTR from your home screen and unlock it there.</p>
+</div>
+<script>
+{
+const ITER=600000;
+const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open("ltr",1);r.onupgradeneeded=()=>r.result.createObjectStore("k");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const kop=async(mode,fn)=>{try{const d=await idb();return await new Promise(r=>{const s=d.transaction("k",mode).objectStore("k");const q=fn(s);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}catch(e){return null}};
+const kget=()=>kop("readonly",s=>s.get("key")),kput=k=>kop("readwrite",s=>s.put(k,"key")),kdel=()=>kop("readwrite",s=>s.delete("key"));
+let blob=null;
+async function data(){if(!blob){const r=await fetch("app.enc",{cache:"no-cache"}).catch(()=>caches.match("app.enc"));if(!r||!r.ok)throw new Error("offline");blob=new Uint8Array(await r.arrayBuffer())}return blob}
+async function derive(pass){const b=await data();const base=await crypto.subtle.importKey("raw",new TextEncoder().encode(pass.normalize("NFKC").trim().toLowerCase()),"PBKDF2",false,["deriveKey"]);
+  return crypto.subtle.deriveKey({name:"PBKDF2",salt:b.slice(4,20),iterations:ITER,hash:"SHA-256"},base,{name:"AES-GCM",length:256},false,["encrypt","decrypt"])}
+async function openApp(key){const b=await data();const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:b.slice(20,32)},key,b.slice(32));return JSON.parse(new TextDecoder().decode(pt))}
+function boot(app,key){document.getElementById("lock").remove();const st=document.createElement("style");st.textContent=app.css;document.head.append(st);
+  document.body.insertAdjacentHTML("afterbegin",app.html);window.LTR_LOCK=async()=>{await kdel();location.reload()};new Function("KEY",app.js)(key)}
+const msg=t=>document.getElementById("msg").textContent=t;
+document.getElementById("uf").onsubmit=async e=>{e.preventDefault();const pw=document.getElementById("pw").value;if(!pw)return;const b=document.getElementById("ub");b.disabled=true;b.textContent="Unlocking…";msg("");
+  try{const key=await derive(pw);const app=await openApp(key);await kput(key);boot(app,key)}
+  catch(err){b.disabled=false;b.textContent="Unlock";msg(String(err&&err.message)==="offline"?"Connect once to finish setting up.":"That's not it. Try again.")}};
+const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone;
+if(!standalone&&/iPhone|iPad|iPod/.test(navigator.userAgent))document.getElementById("hint").hidden=false;
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+(async()=>{const k=await kget();if(k){try{boot(await openApp(k),k);return}catch(e){if(!String(e&&e.message).includes("offline"))await kdel()}}document.getElementById("pw").focus()})();
+}
+</script>
+</body></html>
