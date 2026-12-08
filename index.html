@@ -19,12 +19,13 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 -apple-s
 #lock button{width:100%;min-height:54px;border:0;border-radius:14px;margin-top:10px;background:var(--ink);color:var(--bg);font:inherit;font-weight:700;font-size:18px;cursor:pointer}
 #lock button:disabled{opacity:.5}
 #msg{min-height:24px;margin-top:12px!important;color:var(--v)!important;font-weight:600}
+.rem{display:flex;align-items:center;gap:10px;margin:14px 2px 2px;font-size:16px;color:var(--ink);cursor:pointer}.rem input{width:22px;height:22px;min-height:0;accent-color:var(--ink)}
 .hint{font-size:15px;border-top:1px solid var(--line);padding-top:16px;margin-top:20px!important}
 </style></head><body>
 <div id="lock">
   <h1>LTR</h1>
   <p>Private. Enter the team passphrase once on this phone.</p>
-  <form id="uf" autocomplete="off"><input id="pw" type="password" placeholder="Team passphrase" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Team passphrase"><button id="ub">Unlock</button></form>
+  <form id="uf" autocomplete="off"><input id="pw" type="password" placeholder="Team passphrase" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Team passphrase"><label class="rem"><input type="checkbox" id="rem" checked> Remember me on this phone</label><button id="ub">Unlock</button></form>
   <p id="msg" role="status"></p>
   <p class="hint" id="hint" hidden>Best way: tap the Share button, then <b>Add to Home Screen</b>. Open LTR from your home screen and unlock it there.</p>
 </div>
@@ -43,7 +44,9 @@ function boot(app,key){document.getElementById("lock").remove();const st=documen
   document.body.insertAdjacentHTML("afterbegin",app.html);window.LTR_LOCK=async()=>{await kdel();location.reload()};new Function("KEY",app.js)(key)}
 const msg=t=>document.getElementById("msg").textContent=t;
 document.getElementById("uf").onsubmit=async e=>{e.preventDefault();const pw=document.getElementById("pw").value;if(!pw)return;const b=document.getElementById("ub");b.disabled=true;b.textContent="Unlocking…";msg("");
-  try{const key=await derive(pw);const app=await openApp(key);await kput(key);boot(app,key)}
+  try{const key=await derive(pw);const app=await openApp(key);
+    if(document.getElementById("rem").checked){await kput(key);try{navigator.storage&&navigator.storage.persist&&await navigator.storage.persist()}catch(e){}}else await kdel();
+    boot(app,key)}
   catch(err){console.error(err);if(!document.getElementById("lock")){document.body.insertAdjacentHTML("afterbegin",'<p style="padding:20px">LTR hit a problem starting. Close and reopen it.</p>');return}
     b.disabled=false;b.textContent="Unlock";msg(String(err&&err.message)==="offline"?"Connect once to finish setting up.":"That's not it. Try again.")}};
 const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone;
